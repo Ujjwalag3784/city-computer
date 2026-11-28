@@ -4,6 +4,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { auth } from "@/server/auth";
 import { isAdminRoleKey, requiresTwoFactor } from "@/server/auth/permissions";
 import { beginTwoFactorEnrollmentForSession } from "@/server/services/auth/two-factor";
+import { isTrustedDevice, TRUSTED_DEVICE_DAYS } from "@/server/auth/trusted-device";
+import { markTwoFactorVerified } from "@/server/auth/session-state";
 import { safeInternalPath } from "@/lib/safe-redirect";
 import { TwoFactorForm } from "./_components/two-factor-form";
 import { BrandMark } from "@/components/layout/brand-mark";
@@ -61,6 +63,14 @@ export default async function VerifyTwoFactorPage({
     redirect(target);
   }
 
+  // "Remember this device": a browser that passed the code step for this
+  // account in the last 14 days (and since which the password and 2FA
+  // secret haven't changed) skips the code. The password was still checked.
+  if (session.user.twoFactorEnabled && (await isTrustedDevice(session.user.id))) {
+    await markTwoFactorVerified(session.sessionToken);
+    redirect(target);
+  }
+
   // Enrollment is only offered to an account with no secret yet. For an
   // enrolled account this stays undefined and the form renders as a plain
   // code prompt — an enrolled account can never be walked back into
@@ -91,6 +101,7 @@ export default async function VerifyTwoFactorPage({
         <CardContent>
           <TwoFactorForm
             callbackUrl={target}
+            trustedDeviceDays={TRUSTED_DEVICE_DAYS}
             qrCodeDataUrl={prompt?.qrCodeDataUrl}
             manualEntryKey={prompt?.manualEntryKey}
           />

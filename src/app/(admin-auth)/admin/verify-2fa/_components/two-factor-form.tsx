@@ -22,6 +22,8 @@ import { verifyTwoFactorAction, type TwoFactorFormState } from "../_actions";
 
 export interface TwoFactorFormProps {
   callbackUrl: string;
+  /** How long "Remember this device" skips the code for. */
+  trustedDeviceDays: number;
   /** Present only while enrolling — a data-URL PNG of the `otpauth://` QR code. */
   qrCodeDataUrl?: string;
   /** Present only while enrolling — the same secret in typeable form, for a phone that can't scan. */
@@ -34,7 +36,12 @@ const INITIAL_STATE: TwoFactorFormState = {};
 const FIELD_FOCUS_RING =
   "focus-visible:ring-2 focus-visible:ring-primary-container focus-visible:ring-offset-0";
 
-export function TwoFactorForm({ callbackUrl, qrCodeDataUrl, manualEntryKey }: TwoFactorFormProps) {
+export function TwoFactorForm({
+  callbackUrl,
+  trustedDeviceDays,
+  qrCodeDataUrl,
+  manualEntryKey,
+}: TwoFactorFormProps) {
   const [state, formAction, isPending] = useActionState(verifyTwoFactorAction, INITIAL_STATE);
   const [useRecovery, setUseRecovery] = useState(false);
   const errorId = useId();
@@ -151,6 +158,21 @@ export function TwoFactorForm({ callbackUrl, qrCodeDataUrl, manualEntryKey }: Tw
             </p>
           </div>
         )}
+
+        <label className="flex items-start gap-3 text-body-sm text-on-surface">
+          <input
+            type="checkbox"
+            name="trustDevice"
+            defaultChecked
+            className="mt-0.5 size-4 shrink-0 accent-[var(--primary)]"
+          />
+          <span>
+            Remember this device for {trustedDeviceDays} days
+            <span className="block text-on-surface-variant">
+              You&rsquo;ll only need your email and password here. Untick on a shared computer.
+            </span>
+          </span>
+        </label>
 
         <Button type="submit" size="lg" className="w-full" disabled={isPending}>
           {isPending ? "Checking…" : isEnrolling ? "Finish setup and continue" : "Continue"}

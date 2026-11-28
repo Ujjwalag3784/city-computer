@@ -15,15 +15,18 @@
 import "server-only";
 import { db } from "@/server/db";
 
-function expiresAt(ttlSeconds: number): Date {
-  return new Date(Date.now() + ttlSeconds * 1000);
-}
+/*
+ * Expiry is always computed by the database (`now() + ttl`) and compared
+ * with the database's own `now()`. Computing it in Node and sending a Date
+ * broke whenever Node and Postgres disagreed on the time zone: the column is
+ * a timestamp without time zone, so a 30-minute timer could land hours in
+ * the past and every admin session looked expired on arrival.
+ */
 
 /** SET key value EX ttl — always overwrites. */
 export async function kvSet(key: string, value: string, ttlSeconds: number): Promise<void> {
-  const until = expiresAt(ttlSeconds);
   await db.$executeRaw`
-    INSERT INTO kv_entries (key, value, expires_at) VALUES (${key}, ${value}, ${until})
+    INSERT INTO kv_entries (key, value, expires_at) VALUES (${key}, ${value}, now() + ${ttlSeconds}::int * interval '1 second')
     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, expires_at = EXCLUDED.expires_at
   `;
 }
@@ -37,9 +40,8 @@ export async function kvSetIfAbsent(
   value: string,
   ttlSeconds: number,
 ): Promise<boolean> {
-  const until = expiresAt(ttlSeconds);
   const written = await db.$executeRaw`
-    INSERT INTO kv_entries (key, value, expires_at) VALUES (${key}, ${value}, ${until})
+    INSERT INTO kv_entries (key, value, expires_at) VALUES (${key}, ${value}, now() + ${ttlSeconds}::int * interval '1 second')
     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, expires_at = EXCLUDED.expires_at
     WHERE kv_entries.expires_at <= now()
   `;
@@ -75,9 +77,8 @@ export async function kvDelete(...keys: string[]): Promise<void> {
  * row restarts from 1. Returns the new count.
  */
 export async function kvIncrement(key: string, ttlSeconds: number): Promise<number> {
-  const until = expiresAt(ttlSeconds);
   const rows = await db.$queryRaw<{ value: string }[]>`
-    INSERT INTO kv_entries (key, value, expires_at) VALUES (${key}, '1', ${until})
+    INSERT INTO kv_entries (key, value, expires_at) VALUES (${key}, '1', now() + ${ttlSeconds}::int * interval '1 second')
     ON CONFLICT (key) DO UPDATE SET
       value = CASE WHEN kv_entries.expires_at <= now() THEN '1'
                    ELSE (kv_entries.value::bigint + 1)::text END,

@@ -19,6 +19,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/server/auth";
 import { isAdminRoleKey } from "@/server/auth/permissions";
 import { rateLimit } from "@/server/rate-limit-store";
+import { trustThisDevice } from "@/server/auth/trusted-device";
 import { safeInternalPath } from "@/lib/safe-redirect";
 import { toSafeAppError } from "@/lib/errors";
 import {
@@ -102,6 +103,11 @@ export async function verifyTwoFactorAction(
       } else {
         await confirmTwoFactorEnrollmentForSession(session.user.id, session.sessionToken, input);
       }
+    }
+
+    // "Remember this device for 14 days" (ticked by default on the form).
+    if (formData.get("trustDevice") === "on") {
+      await trustThisDevice(session.user.id);
     }
 
     // The session is 2FA-verified at this point. If the account has no
