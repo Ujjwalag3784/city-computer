@@ -170,12 +170,22 @@ export default async function AdminProductsPage({
           </p>
         </div>
         {canCreate && (
-          <Button asChild>
-            <Link href="/admin/products/new">
-              <Plus />
-              Add a product
-            </Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {permissionSetHas(permissionKeys, "product:update") &&
+              permissionSetHas(permissionKeys, "media:write") &&
+              canEditPrice &&
+              canEditStock && (
+                <Button asChild variant="outline">
+                  <Link href="/admin/products/import">Import laptops</Link>
+                </Button>
+              )}
+            <Button asChild>
+              <Link href="/admin/products/new">
+                <Plus />
+                Add a product
+              </Link>
+            </Button>
+          </div>
         )}
       </div>
 
